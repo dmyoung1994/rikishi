@@ -112,7 +112,8 @@ rikishi spectrogram original.m4a master.wav -o spec --labels original master    
 rikishi spectrogram original.m4a master.wav -o spec --at 42.0 --zoom 2              # zoom at 42 s
 ```
 
-Open each PNG with your image-reading tool and look. All files are matched to −16 LUFS first and
+Open each PNG with your image-reading tool and look. [What it looks like](#what-it-looks-like)
+has worked examples with explanations. All files are matched to −16 LUFS first and
 share one color scale, so differences in the picture are real differences in the sound, not
 level changes. `spectrograms.json` records the zoom position.
 
@@ -184,6 +185,62 @@ Songs from AI music generators (and their compressed downloads) tend to share th
 | Runtime on an RTX 4090 | | ~4 min |
 
 **Listen to the A/B player before you trust any number here.**
+
+### What it looks like
+
+These are `rikishi spectrogram` images from the same song: the original Opus download against the
+rikishi master. Both are matched to −16 LUFS and drawn on one color scale, so what you see is a
+change in sound, not in volume.
+
+#### Grain on an exposed vocal
+
+![Original vs rikishi, 2-12 kHz around an exposed vocal line](docs/images/grain-vocal.png)
+
+2–12 kHz over 1.5 s where the voice is most exposed (2:40). Bright means loud. Compare the dark
+gaps between syllables, around 160.8–160.95 s, 161.0–161.3 s and 161.6–162.0 s. In the original
+they're filled with a fizzy speckle that hangs around the voice. In the master they're darker and
+cleaner, while the syllables themselves keep their brightness. That fizz is a large part of what
+makes AI vocals sound "crunchy".
+
+#### Birdies removed in a busy chorus
+
+![rikishi minus original in a busy chorus, steady EQ removed](docs/images/grain-diff-chorus.png)
+
+The master minus the original over a dense chorus (3:08), with the steady EQ change subtracted so
+only short-lived changes are left. Blue means removed, red means added. Each short blue dash is a
+birdie, a 10–80 ms tonal fragment that sticks out of the noise and sounds metallic. The de-birder
+pulled dozens of them down by 3–10 dB in these 1.5 seconds alone. Everything else stays close to neutral: the long
+harmonic lines and the drum hits (the faint vertical stripes) aren't touched.
+
+#### What Apollo adds
+
+![Apollo minus no-Apollo on the exposed vocal](docs/images/apollo-diff-vocal.png)
+
+The same vocal passage, comparing two rikishi runs: with Apollo minus without it. The big blue
+blocks are the gaps around the voice, where Apollo removes up to about 10 dB more codec hiss. The
+"s" at 161.5 s (red, 6–9 kHz) is kept, not dulled. Across the whole song the two runs measure
+almost the same (birdies 20.8 without Apollo, 20.0 with it; loudness, peaks and tone within
+0.1 dB), so you'll hear Apollo mostly in quiet, exposed vocal moments.
+
+#### Tonal balance
+
+![Long-term spectrum of original and master vs the studio reference](docs/images/tonal-balance.png)
+
+Average spectrum over the whole song, relative to 500–1000 Hz. The dashed steps are the studio
+reference rikishi aims toward. The original (blue) is heavy below 150 Hz and dark above 3 kHz,
+typical of AI-generated mixes. The master (orange) moves partway toward the reference: about 2–3
+dB less low end and 2–3 dB more top end, with the midrange left alone. It stops halfway on purpose,
+so the song keeps its own character.
+
+#### Dynamics
+
+![Momentary loudness and peaks over time, original vs master](docs/images/dynamics.png)
+
+Solid lines are momentary loudness; dotted lines are short-term peaks. The gap between them is how
+much punch is left. The master's peaks are held under the −1 dBTP ceiling, so the gap shrinks a
+little (crest factor 18.0 → 14.2 dB), but it stays around 10 dB, and the loudness line still
+rises and falls with the song's sections. That's loud enough for streaming without sounding
+squashed.
 
 ## Usage
 
