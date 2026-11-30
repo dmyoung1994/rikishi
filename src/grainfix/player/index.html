@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>grainfix A/B</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --panel: #ffffff; --ink: #1d1b18; --muted: #6b665d; --line: #e3ded4;
+    --a: #b5532d; --a-soft: #f3e2d9; --b: #2c6e63; --b-soft: #d9ece8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141311; --panel: #1d1b18; --ink: #f0ece4; --muted: #a59f94; --line: #2f2c27;
+      --a: #e07a52; --a-soft: #3a2419; --b: #5cbcaa; --b-soft: #17302b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .ab { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .ab button { border: 2px solid var(--line); background: var(--panel); color: var(--ink);
+               border-radius: 12px; padding: 18px 12px; cursor: pointer; text-align: left;
+               font: inherit; transition: background .12s, border-color .12s; }
+  .ab button .k { font-size: 12px; color: var(--muted); display: block; margin-bottom: 2px; }
+  .ab button .t { font-size: 20px; font-weight: 650; }
+  .ab button[data-v="a"].on { border-color: var(--a); background: var(--a-soft); }
+  .ab button[data-v="b"].on { border-color: var(--b); background: var(--b-soft); }
+  .now { margin: 14px 0 0; font-size: 13px; color: var(--muted); min-height: 1.4em; }
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+  .play { width: 52px; height: 52px; border-radius: 50%; border: none; cursor: pointer;
+          background: var(--ink); color: var(--panel); font-size: 18px; flex: none; }
+  .play:disabled { opacity: .35; cursor: default; }
+  .time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; flex: none; min-width: 92px; text-align: right; }
+  input[type=range] { flex: 1; min-width: 0; accent-color: var(--ink); height: 28px; }
+  .jumps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .jumps:empty { display: none; }
+  .jumps button, .mode button { font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 999px;
+          border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+  .jumps button:hover, .mode button:hover { border-color: var(--muted); }
+  .mode { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; align-items: center; }
+  .mode button.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  .mode span { font-size: 13px; color: var(--muted); }
+  .blind { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .blind p { margin: 6px 0; font-size: 13px; color: var(--muted); }
+  .keys { margin-top: 20px; font-size: 13px; color: var(--muted); }
+  kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px;
+        border-radius: 5px; padding: 1px 6px; background: var(--panel); color: var(--ink); }
+  .load { font-size: 13px; color: var(--muted); margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">A/B comparison</h1>
+  <p class="sub">Both versions play in sync. Switching keeps your place in the song. Both are matched to the same loudness, so the louder one doesn't win by default.</p>
+
+  <div class="card">
+    <div class="ab" role="group" aria-label="Version">
+      <button data-v="a" class="on" aria-pressed="true"><span class="k">A · press 1</span><span class="t" id="labA">A</span></button>
+      <button data-v="b" aria-pressed="false"><span class="k">B · press 2</span><span class="t" id="labB">B</span></button>
+    </div>
+    <p class="now" id="now"></p>
+
+    <div class="row">
+      <button class="play" id="play" aria-label="Play" disabled>▶</button>
+      <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Position" disabled>
+      <span class="time" id="time">0:00 / 0:00</span>
+    </div>
+
+    <div class="jumps" aria-label="Jump to" id="jumps"></div>
+
+    <div class="mode" aria-label="Level">
+      <span>Level:</span>
+      <button data-m="matched" class="on">Matched loudness</button>
+      <button data-m="spotify" id="spotifyBtn">As on Spotify</button>
+    </div>
+
+    <div class="blind">
+      <div class="mode">
+        <span>Blind test:</span>
+        <button id="blind">Hide which is which</button>
+        <button id="reveal" hidden>Reveal</button>
+      </div>
+      <p id="blindMsg">Shuffles A and B at random and hides the names. Pick your favourite, then reveal.</p>
+    </div>
+
+    <p class="load" id="load">Loading audio…</p>
+  </div>
+
+  <p class="keys"><kbd>Space</kbd> play/pause · <kbd>1</kbd>/<kbd>2</kbd> pick A/B · <kbd>Tab</kbd> or <kbd>X</kbd> switch · <kbd>←</kbd>/<kbd>→</kbd> ±5 s</p>
+</main>
+
+<script>
+(() => {
+  const XFADE = 0.015;
+  let FILES = {}, LABELS = {}, SPOTIFY_DB = { a: 0, b: 0 };
+  let ctx, buf = {}, gains = {}, srcs = [], playing = false, startAt = 0, offset = 0, dur = 0;
+  // mapping: which source ("a" | "b" from ab.json) sits on button A / button B (swapped in blind mode)
+  let mapping = { a: "a", b: "b" }, active = "a", mode = "matched", blind = false, dragging = false;
+
+  const $ = id => document.getElementById(id);
+  const fmt = s => { s = Math.max(0, s); return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0"); };
+  const dbg = db => Math.pow(10, db / 20);
+
+  async function init() {
+    const cfg = await (await fetch("ab.json")).json();
+    FILES = { a: cfg.a.file, b: cfg.b.file };
+    LABELS = { a: cfg.a.label, b: cfg.b.label };
+    SPOTIFY_DB = { a: cfg.a.spotify_db || 0, b: cfg.b.spotify_db || 0 };
+    if (cfg.title) { $("title").textContent = cfg.title; document.title = cfg.title; }
+    if (cfg.spotify_note) $("spotifyBtn").textContent = `As on Spotify (${cfg.spotify_note})`;
+    for (const j of cfg.jumps || []) {
+      const b = document.createElement("button");
+      b.textContent = j.label;
+      b.addEventListener("click", () => { if (ctx) ctx.resume(); start(+j.t); });
+      $("jumps").appendChild(b);
+    }
+    render();
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const get = async k => ctx.decodeAudioData(await (await fetch(FILES[k])).arrayBuffer());
+    [buf.a, buf.b] = await Promise.all([get("a"), get("b")]);
+    dur = Math.min(buf.a.duration, buf.b.duration);
+    for (const k of ["a", "b"]) { gains[k] = ctx.createGain(); gains[k].connect(ctx.destination); }
+    applyGains(true);
+    $("play").disabled = false; $("seek").disabled = false; $("load").hidden = true;
+    render();
+  }
+
+  function applyGains(instant) {
+    const t = ctx.currentTime;
+    for (const k of ["a", "b"]) {
+      const target = (mapping[active] === k ? 1 : 0) * (mode === "spotify" ? dbg(SPOTIFY_DB[k]) : 1);
+      const g = gains[k].gain;
+      g.cancelScheduledValues(t);
+      if (instant) g.setValueAtTime(target, t);
+      else { g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(target, t + XFADE); }
+    }
+  }
+
+  const pos = () => playing ? Math.min(dur, offset + ctx.currentTime - startAt) : offset;
+  function stopSources() { for (const s of srcs) { try { s.onended = null; s.stop(); } catch (e) {} } srcs = []; }
+  function start(at) {
+    if (!dur) return;
+    stopSources();
+    offset = Math.max(0, Math.min(at, dur - 0.05));
+    const t = ctx.currentTime + 0.03;
+    srcs = ["a", "b"].map(k => {
+      const s = ctx.createBufferSource(); s.buffer = buf[k]; s.connect(gains[k]); s.start(t, offset); return s;
+    });
+    srcs[0].onended = () => { if (playing && pos() >= dur - 0.1) { playing = false; offset = 0; render(); } };
+    startAt = t; playing = true; render();
+  }
+  function pause() { offset = pos(); stopSources(); playing = false; render(); }
+  function toggle() { if (!dur) return; ctx.resume(); playing ? pause() : start(offset); }
+  function pick(v) { active = v; if (dur) applyGains(false); render(); }
+  function seekTo(s) { if (!dur) return; playing ? start(s) : (offset = Math.max(0, Math.min(s, dur)), render()); }
+
+  function names() {
+    return blind ? { a: "Version A", b: "Version B" } : { a: LABELS[mapping.a] || "A", b: LABELS[mapping.b] || "B" };
+  }
+  function render() {
+    const nm = names();
+    $("labA").textContent = nm.a; $("labB").textContent = nm.b;
+    document.querySelectorAll(".ab button").forEach(b => {
+      const on = b.dataset.v === active; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+    });
+    $("now").textContent = dur ? `Listening to ${active.toUpperCase()}: ${nm[active]}` : "";
+    $("play").textContent = playing ? "❚❚" : "▶"; $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
+    $("time").textContent = `${fmt(dur ? pos() : 0)} / ${fmt(dur)}`;
+    if (!dragging && dur) $("seek").value = Math.round(pos() / dur * 1000);
+    document.querySelectorAll(".mode button[data-m]").forEach(b => b.classList.toggle("on", b.dataset.m === mode));
+  }
+
+  $("seek").addEventListener("input", () => { dragging = true; $("time").textContent = `${fmt($("seek").value / 1000 * dur)} / ${fmt(dur)}`; });
+  $("seek").addEventListener("change", () => { dragging = false; seekTo($("seek").value / 1000 * dur); });
+  $("play").addEventListener("click", toggle);
+  document.querySelectorAll(".ab button").forEach(b => b.addEventListener("click", () => pick(b.dataset.v)));
+  document.querySelectorAll(".mode button[data-m]").forEach(b => b.addEventListener("click", () => { mode = b.dataset.m; if (dur) applyGains(false); render(); }));
+  $("blind").addEventListener("click", () => {
+    mapping = Math.random() < 0.5 ? { a: "a", b: "b" } : { a: "b", b: "a" };
+    blind = true; $("reveal").hidden = false;
+    $("blindMsg").textContent = "Names hidden. Switch between A and B, pick a favourite, then press Reveal.";
+    if (dur) applyGains(false); render();
+  });
+  $("reveal").addEventListener("click", () => {
+    blind = false; $("reveal").hidden = true;
+    $("blindMsg").textContent = `A was: ${LABELS[mapping.a]}. B was: ${LABELS[mapping.b]}.`;
+    render();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT" && e.key !== " ") return;
+    if (e.key === " ") { e.preventDefault(); toggle(); }
+    else if (e.key === "1") pick("a");
+    else if (e.key === "2") pick("b");
+    else if (e.key === "Tab" || e.key.toLowerCase() === "x") { e.preventDefault(); pick(active === "a" ? "b" : "a"); }
+    else if (e.key === "ArrowRight") seekTo(pos() + 5);
+    else if (e.key === "ArrowLeft") seekTo(pos() - 5);
+  });
+  setInterval(() => { if (playing) render(); }, 200);
+  init().catch(err => { $("load").textContent = "Couldn't load the audio: " + err.message; });
+})();
+</script>
+</body>
+</html>

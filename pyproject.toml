@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "grainfix"
+version = "0.1.0"
+description = "Repair, remix and master AI-generated songs: remove the grain, dry up washy vocals, deliver streaming-ready masters."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+keywords = ["audio", "mastering", "ai-music", "stem-separation", "restoration", "loudness"]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Sound/Audio :: Analysis",
+  "Topic :: Multimedia :: Sound/Audio :: Conversion",
+]
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "soundfile>=0.12",
+  "soxr>=0.3",
+  "pyloudnorm>=0.1.1",
+  "numba>=0.58",
+]
+
+[project.optional-dependencies]
+separate = ["audio-separator>=0.49"]
+apollo = ["omegaconf>=2.3", "huggingface_hub>=0.20"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+grainfix = "grainfix.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"grainfix.player" = ["index.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
