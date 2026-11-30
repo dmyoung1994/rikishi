@@ -16,9 +16,9 @@ def _work_sr(sr: int) -> int:
 
 
 def run(input_path: str, out_dir: str, target_lufs: float = -11.5, ceiling_dbtp: float = -1.0,
-        cfg: RemixConfig | None = None, apollo_repo: str | None = None, apollo_weights: str | None = None,
+        cfg: RemixConfig | None = None, use_apollo: bool = True, apollo_weights: str | None = None,
         model_dir: str | None = None, name: str | None = None, keep_stems: bool = True,
-        make_player: bool = True, log=print) -> dict:
+        make_player: bool = True, make_spectrograms: bool = True, log=print) -> dict:
     """Full studio pipeline. Returns the report dict (also written to <out>/report.json)."""
     from .separate import separate  # heavy optional dependency
     t0 = time.time()
@@ -34,10 +34,10 @@ def run(input_path: str, out_dir: str, target_lufs: float = -11.5, ceiling_dbtp:
     log("[2/5] separating stems")
     stem_dir = os.path.join(out_dir, "stems")
     stems = separate(x, sr, stem_dir, model_dir=model_dir, log=log)
-    if apollo_repo and apollo_weights:
+    if use_apollo:
         log("  Apollo restoration on the vocal, then de-reverb again")
         from .restore import apollo_restore
-        restored = apollo_restore(stems["vocals_raw"], sr, apollo_repo, apollo_weights)
+        restored = apollo_restore(stems["vocals_raw"], sr, apollo_weights, model_dir=model_dir, log=log)
         stems = separate(x, sr, os.path.join(out_dir, "stems_apollo"), model_dir=model_dir,
                          vocal_override=restored, log=log)
 
@@ -61,12 +61,15 @@ def run(input_path: str, out_dir: str, target_lufs: float = -11.5, ceiling_dbtp:
         from .player import build, suggest_jumps
         build(input_path, files["hires_wav"], os.path.join(out_dir, "ab-player"), "Original", "rikishi master",
               title=f"{name}: original vs rikishi", jumps=suggest_jumps(z, sr))
+    if make_spectrograms:
+        _spectrograms(input_path, files["hires_wav"], out_dir, log)
     _summary(rep, log)
     return rep
 
 
 def run_mix_only(input_path: str, out_dir: str, target_lufs: float = -11.5, ceiling_dbtp: float = -1.0,
-                 use_debird: bool = True, name: str | None = None, make_player: bool = True, log=print) -> dict:
+                 use_debird: bool = True, name: str | None = None, make_player: bool = True,
+                 make_spectrograms: bool = True, log=print) -> dict:
     """No separation: repair the full mix (de-bird + de-crunch) and master it. Fast, CPU-only."""
     t0 = time.time()
     name = name or os.path.splitext(os.path.basename(input_path))[0]
@@ -89,8 +92,17 @@ def run_mix_only(input_path: str, out_dir: str, target_lufs: float = -11.5, ceil
         from .player import build, suggest_jumps
         build(input_path, files["hires_wav"], os.path.join(out_dir, "ab-player"), "Original", "rikishi master",
               title=f"{name}: original vs rikishi", jumps=suggest_jumps(z, sr))
+    if make_spectrograms:
+        _spectrograms(input_path, files["hires_wav"], out_dir, log)
     _summary(rep, log)
     return rep
+
+
+def _spectrograms(input_path: str, master_path: str, out_dir: str, log) -> None:
+    from .spectro import render
+    d = os.path.join(out_dir, "spectrograms")
+    render([input_path, master_path], d, ["original", "rikishi"])
+    log(f"  spectrograms: {d}")
 
 
 def _jsonable(d):

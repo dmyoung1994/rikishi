@@ -129,3 +129,26 @@ def test_player_build(tmp_path):
     # Spotify never raises a track whose true peak is already above -1 dBTP
     assert spotify_level(-15.0, 0.1) == -15.0
     assert spotify_level(-11.5, -1.0) == -14.0
+
+
+def test_spectrograms_render(tmp_path):
+    from rikishi.spectro import busiest_window, render
+    import soundfile as sf
+    a = music_like(6) * 0.2
+    b = with_birdies(a, count=400, amp=0.02)
+    b[3 * SR: int(4.5 * SR)] += RNG.standard_normal((int(1.5 * SR), 2)) * 0.05   # bright burst at 3 s
+    sf.write(tmp_path / "a.wav", a, SR, subtype="FLOAT")
+    sf.write(tmp_path / "b.wav", b, SR, subtype="FLOAT")
+    files = render([str(tmp_path / "a.wav"), str(tmp_path / "b.wav")], str(tmp_path / "s"), ["a", "b"])
+    assert set(files) == {"overview", "grain", "grain_diff", "tonal_balance", "dynamics"}
+    for p in files.values():
+        assert os.path.getsize(p) > 10_000
+    assert json.load(open(tmp_path / "s" / "spectrograms.json"))["labels"] == ["a", "b"]
+    assert 2.0 <= busiest_window(b, SR) <= 3.5
+
+
+def test_doctor_reports_core_ok():
+    from rikishi.doctor import doctor
+    rep = doctor()
+    assert rep["ok"] and rep["can"]["master (fast, no separation)"]
+    assert all("fix" in c for c in rep["checks"] if not c["ok"])

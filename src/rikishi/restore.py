@@ -1,13 +1,16 @@
-"""Optional: Apollo lossy-audio restoration on the vocal (https://github.com/JusperLee/Apollo).
+"""Apollo lossy-audio restoration on the vocal (https://github.com/JusperLee/Apollo).
 
-Apollo is licensed CC BY-SA 4.0 and is NOT bundled. To use it, clone the Apollo repository and
-download its checkpoint yourself, then pass both paths. The checkpoint is loaded with
-torch.load(weights_only=True) and an explicit allow-list of the config containers it contains,
-so no arbitrary pickled code can run.
+The network code is vendored in rikishi/apollo (CC BY-SA 4.0, see the notice there). The official
+checkpoint (JusperLee/Apollo on Hugging Face, CC BY-SA 4.0, 66.5 MB) is downloaded on first use from
+a pinned revision and checked against a pinned SHA-256 before it is loaded. It is loaded with
+torch.load(weights_only=True) and an explicit allow-list of the config containers it holds, so the
+pickle can't run code.
 """
 from __future__ import annotations
 
-import sys
+import hashlib
+import os
+import urllib.request
 
 import numpy as np
 
@@ -15,19 +18,53 @@ from .audio import fit_length, resample
 from .dsp import _oct_smooth, istft, stft
 
 APOLLO_SR = 44100
+WEIGHTS_REVISION = "c68bd80fdd9c0d93d2f4a833cb154624f660a561"
+WEIGHTS_URL = f"https://huggingface.co/JusperLee/Apollo/resolve/{WEIGHTS_REVISION}/pytorch_model.bin"
+WEIGHTS_SHA256 = "99d9af7f1ff20e63c393035513a655392818d66b4d7fc23d658175c1f15e8d76"
+WEIGHTS_FILE = "apollo_official_c68bd80f.bin"
 
 
-def _load_apollo(repo: str, weights: str):
+def _sha256(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def ensure_weights(model_dir: str | None = None, log=print) -> str:
+    """Return the path to the verified official Apollo checkpoint, downloading it if needed."""
+    from .separate import default_model_dir
+    model_dir = model_dir or default_model_dir()
+    os.makedirs(model_dir, exist_ok=True)
+    path = os.path.join(model_dir, WEIGHTS_FILE)
+    if os.path.exists(path) and _sha256(path) == WEIGHTS_SHA256:
+        return path
+    log(f"  downloading Apollo weights (66.5 MB) to {path}")
+    tmp = path + ".part"
+    urllib.request.urlretrieve(WEIGHTS_URL, tmp)
+    got = _sha256(tmp)
+    if got != WEIGHTS_SHA256:
+        os.replace(tmp, path + ".bad")
+        raise RuntimeError(f"Apollo weights failed the SHA-256 check (got {got}, want {WEIGHTS_SHA256})")
+    os.replace(tmp, path)
+    return path
+
+
+def _load_apollo(weights: str):
     import collections
     import typing
 
     import torch
-    sys.path.insert(0, repo)
-    from look2hear.models import Apollo  # type: ignore
-    import omegaconf
-    from omegaconf.base import ContainerMetadata, Metadata
-    from omegaconf.nodes import AnyNode
+    try:
+        import omegaconf
+        from omegaconf.base import ContainerMetadata, Metadata
+        from omegaconf.nodes import AnyNode
+    except ImportError as e:  # pragma: no cover
+        raise ImportError("Apollo needs the 'separate' extra: pip install 'rikishi[separate]'") from e
     from torch.torch_version import TorchVersion
+
+    from .apollo.model import Apollo
 
     safe = [omegaconf.DictConfig, omegaconf.ListConfig, ContainerMetadata, Metadata, AnyNode,
             typing.Any, collections.defaultdict, dict, list, int, TorchVersion]
@@ -41,12 +78,14 @@ def _load_apollo(repo: str, weights: str):
     return model.to(dev).eval(), dev
 
 
-def apollo_restore(x: np.ndarray, sr: int, repo: str, weights: str, chunk_s: float = 10.0,
-                   overlap_s: float = 1.0) -> np.ndarray:
+def apollo_restore(x: np.ndarray, sr: int, weights: str | None = None, model_dir: str | None = None,
+                   chunk_s: float = 10.0, overlap_s: float = 1.0, log=print) -> np.ndarray:
     """Run Apollo on x and EQ-match the result back to x's long-term tonal balance (Apollo tends to
-    darken the top octave; we keep its texture repair, not its tone)."""
+    darken the top octave; we keep its texture repair, not its tone).
+
+    weights: a local Apollo checkpoint; by default the official one is downloaded and verified."""
     import torch
-    model, dev = _load_apollo(repo, weights)
+    model, dev = _load_apollo(weights or ensure_weights(model_dir, log=log))
     y44 = resample(x, sr, APOLLO_SR).astype(np.float32)
     n44 = len(y44)
     ch, ov = int(chunk_s * APOLLO_SR), int(overlap_s * APOLLO_SR)

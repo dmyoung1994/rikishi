@@ -3,4 +3,4 @@ from .debird import debird
 from .metrics import birdies, report
 
 __all__ = ["debird", "birdies", "report"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
