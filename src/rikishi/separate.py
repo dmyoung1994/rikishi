@@ -21,14 +21,14 @@ STEM_NAMES = ("vocals_raw", "vocal_dry", "vocal_room", "drums", "bass", "guitar"
 
 
 def default_model_dir() -> str:
-    return os.path.join(os.path.expanduser("~"), ".cache", "grainfix", "models")
+    return os.path.join(os.path.expanduser("~"), ".cache", "rikishi", "models")
 
 
 def _separator(model: str, model_dir: str):
     try:
         from audio_separator.separator import Separator
     except ImportError as e:  # pragma: no cover
-        raise ImportError("Stem separation needs the 'separate' extra: pip install 'grainfix[separate]'") from e
+        raise ImportError("Stem separation needs the 'separate' extra: pip install 'rikishi[separate]'") from e
     sep = Separator(model_file_dir=model_dir, output_dir=None, sample_rate=MODEL_SR, use_soundfile=True,
                     log_level=30)
     sep.load_model(model_filename=model)

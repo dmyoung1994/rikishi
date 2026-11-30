@@ -5,11 +5,11 @@ import numpy as np
 import pytest
 from scipy import signal
 
-from grainfix.audio import load, true_peak_db, tpdf_dither
-from grainfix.debird import debird
-from grainfix.dsp import compress, lufs, tp_limit
-from grainfix.master import export, master
-from grainfix.metrics import NOISE_BASELINE, birdies
+from rikishi.audio import load, true_peak_db, tpdf_dither
+from rikishi.debird import debird
+from rikishi.dsp import compress, lufs, tp_limit
+from rikishi.master import export, master
+from rikishi.metrics import NOISE_BASELINE, birdies
 
 SR = 48000
 RNG = np.random.default_rng(0)
@@ -114,7 +114,7 @@ def test_tpdf_dither_quantises():
 
 
 def test_player_build(tmp_path):
-    from grainfix.player import build, spotify_level
+    from rikishi.player import build, spotify_level
     a, b = music_like(4) * 0.2, music_like(4) * 0.6
     import soundfile as sf
     sf.write(tmp_path / "a.wav", a, SR, subtype="FLOAT")

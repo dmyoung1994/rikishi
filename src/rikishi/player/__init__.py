@@ -53,7 +53,7 @@ def build(a_path: str, b_path: str, out_dir: str, a_label: str = "Original", b_l
                b=dict(file="b.flac", label=b_label, spotify_db=round(levels["b"] - top, 2)))
     with open(os.path.join(out_dir, "ab.json"), "w", encoding="utf-8") as fh:
         json.dump(cfg, fh, indent=1)
-    src = resources.files("grainfix.player").joinpath("index.html")
+    src = resources.files("rikishi.player").joinpath("index.html")
     with resources.as_file(src) as p:
         shutil.copyfile(p, os.path.join(out_dir, "index.html"))
     return out_dir

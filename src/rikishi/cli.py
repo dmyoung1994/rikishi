@@ -1,4 +1,4 @@
-"""grainfix command-line interface."""
+"""rikishi command-line interface."""
 from __future__ import annotations
 
 import argparse
@@ -9,7 +9,7 @@ import sys
 
 def _common(p):
     p.add_argument("input", help="audio file (wav, flac, m4a, mp3, opus, ...)")
-    p.add_argument("-o", "--out", help="output folder (default: <input name>-grainfix)")
+    p.add_argument("-o", "--out", help="output folder (default: <input name>-rikishi)")
     p.add_argument("--lufs", type=float, default=-11.5, help="target integrated loudness (default -11.5)")
     p.add_argument("--ceiling", type=float, default=-1.0, help="true-peak ceiling in dBTP (default -1.0)")
     p.add_argument("--no-debird", action="store_true", help="skip the birdie remover")
@@ -17,7 +17,7 @@ def _common(p):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="grainfix",
+    ap = argparse.ArgumentParser(prog="rikishi",
                                  description="Repair, remix and master AI-generated songs.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -29,7 +29,7 @@ def main(argv=None):
     p.add_argument("--bass-db", type=float, default=-1.5, help="bass level change (default -1.5)")
     p.add_argument("--apollo-repo", help="path to a clone of github.com/JusperLee/Apollo (optional)")
     p.add_argument("--apollo-weights", help="path to the Apollo checkpoint (optional)")
-    p.add_argument("--models", help="where to cache separation models (default ~/.cache/grainfix/models)")
+    p.add_argument("--models", help="where to cache separation models (default ~/.cache/rikishi/models)")
 
     p = sub.add_parser("master", help="no separation: repair + master the full mix (fast, CPU)")
     _common(p)
@@ -52,7 +52,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     if a.cmd in ("run", "master"):
-        out = a.out or os.path.splitext(a.input)[0] + "-grainfix"
+        out = a.out or os.path.splitext(a.input)[0] + "-rikishi"
         from . import pipeline
         if a.cmd == "run":
             from .remix import RemixConfig
@@ -65,7 +65,7 @@ def main(argv=None):
                                   make_player=not a.no_player)
         print(f"\nOutput: {os.path.abspath(out)}")
         if not a.no_player:
-            print(f"Listen: grainfix serve \"{os.path.join(out, 'ab-player')}\"")
+            print(f"Listen: rikishi serve \"{os.path.join(out, 'ab-player')}\"")
     elif a.cmd == "compare":
         from .player import build, serve
         build(a.a, a.b, a.out, a.a_label, a.b_label, a.title)

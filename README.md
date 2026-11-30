@@ -1,12 +1,14 @@
-# grainfix
+# rikishi
 
-**Repair, remix and master AI-generated songs.** grainfix splits a track into stems, removes the
+**Repair, remix and master AI-generated songs.** rikishi splits a track into stems, removes the
 "grain" that music generators and lossy exports leave behind, gives the vocal a dry, controlled,
 studio-style sound, and delivers loudness-correct masters for streaming and distributors. It also
 builds a loudness-matched A/B player so you can hear the difference for yourself.
 
+*Rikishi* (力士) is Japanese for a sumo wrestler: it wrestles your mix into shape.
+
 ```
-grainfix run my-song.m4a
+rikishi run my-song.m4a
 ```
 
 The output folder contains:
@@ -19,7 +21,7 @@ The output folder contains:
 
 Songs from AI music generators (and their compressed downloads) tend to share the same problems:
 
-| Problem | What you hear | What grainfix does |
+| Problem | What you hear | What rikishi does |
 |---|---|---|
 | **Birdies:** short tonal fragments that pop out of the noise floor | Metallic, crunchy, "grainy" highs | Detects every short-lived prominent spectral peak and pulls it down to its local level (de-bird) |
 | **Frame-to-frame sparkle** | Fizzy, flickering top end | Time-median de-crunch with onset protection and tonal compensation |
@@ -30,7 +32,7 @@ Songs from AI music generators (and their compressed downloads) tend to share th
 
 ### Example (one AI-generated song, Opus 129 kbps source)
 
-| | Original | grainfix |
+| | Original | rikishi |
 |---|---|---|
 | Integrated loudness | −15.0 LUFS | −11.5 LUFS |
 | True peak | +0.08 dBTP (overs) | −1.00 dBTP |
@@ -51,25 +53,25 @@ You need Python 3.10+ and [ffmpeg](https://ffmpeg.org/) on your PATH (for decodi
 #    A torchvision that doesn't match torch makes audio-separator fail with "torchvision::nms does not exist".
 pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
 
-# 2. grainfix with stem separation
-pip install "grainfix[separate] @ git+https://github.com/dmyoung1994/grainfix"
+# 2. rikishi with stem separation
+pip install "rikishi[separate] @ git+https://github.com/dmyoung1994/rikishi"
 ```
 
 Only need the fast full-mix mode or the A/B player? Skip PyTorch and install
-`pip install "grainfix @ git+https://github.com/dmyoung1994/grainfix"`.
+`pip install "rikishi @ git+https://github.com/dmyoung1994/rikishi"`.
 
-Separation models (a few hundred MB) download on first use to `~/.cache/grainfix/models`.
+Separation models (a few hundred MB) download on first use to `~/.cache/rikishi/models`.
 
 ## Usage
 
 ```bash
-grainfix run song.m4a                    # full pipeline: stems -> repair -> studio remix -> master
-grainfix run song.m4a --dry-vocal        # remove the original vocal reverb entirely
-grainfix run song.m4a --lufs -14         # quieter master (default -11.5 LUFS, -1 dBTP)
-grainfix master song.m4a                 # no separation: de-bird + de-crunch + master (CPU, ~1 min)
-grainfix compare before.wav after.wav --serve   # A/B any two files
-grainfix serve song-grainfix/ab-player   # reopen a player
-grainfix measure a.wav b.flac            # loudness, true peak, tonal balance, grain
+rikishi run song.m4a                    # full pipeline: stems -> repair -> studio remix -> master
+rikishi run song.m4a --dry-vocal        # remove the original vocal reverb entirely
+rikishi run song.m4a --lufs -14         # quieter master (default -11.5 LUFS, -1 dBTP)
+rikishi master song.m4a                 # no separation: de-bird + de-crunch + master (CPU, ~1 min)
+rikishi compare before.wav after.wav --serve   # A/B any two files
+rikishi serve song-rikishi/ab-player   # reopen a player
+rikishi measure a.wav b.flac            # loudness, true peak, tonal balance, grain
 ```
 
 | Option (`run`) | Default | Meaning |
@@ -84,9 +86,9 @@ grainfix measure a.wav b.flac            # loudness, true peak, tonal balance, g
 ### Python
 
 ```python
-from grainfix.audio import load, save
-from grainfix.debird import debird
-from grainfix.metrics import birdies
+from rikishi.audio import load, save
+from rikishi.debird import debird
+from rikishi.metrics import birdies
 
 x, sr = load("song.wav")
 y, stats = debird(x, sr)          # use it on any stem or mix
@@ -118,18 +120,18 @@ decode ─► separate (44.1 kHz models, soxr resampling, stems always sum back 
 the same clock, and switching crossfades in 15 ms, so you stay at the same point in the song.
 "As on Spotify" plays them at the levels Spotify's normalisation would give: −14 LUFS, but
 never raising a track past −1 dBTP. It also has a blind mode. Browsers won't load audio from
-`file://` pages, so open it with `grainfix serve`.
+`file://` pages, so open it with `rikishi serve`.
 
 ### Optional: Apollo
 
 [Apollo](https://github.com/JusperLee/Apollo) is a neural restorer for lossy audio. Its code is
 licensed **CC BY-SA 4.0**, so it isn't bundled. To use it:
 1. Clone the Apollo repo and download its checkpoint.
-2. Run `pip install "grainfix[apollo]"`.
+2. Run `pip install "rikishi[apollo]"`.
 3. Pass both paths with `--apollo-repo` and `--apollo-weights`.
 
 The checkpoint is loaded with `torch.load(weights_only=True)` and an explicit allow-list, so the
-pickle can't run code. grainfix EQ-matches Apollo's output back to the original tonal balance,
+pickle can't run code. rikishi EQ-matches Apollo's output back to the original tonal balance,
 because Apollo darkens the top octave.
 
 ## Limitations
@@ -145,10 +147,10 @@ because Apollo darkens the top octave.
 
 ## Licenses
 
-grainfix is MIT-licensed. Separation runs through
+rikishi is MIT-licensed. Separation runs through
 [python-audio-separator](https://github.com/karaokenerds/python-audio-separator) (MIT). The model
 weights it downloads are third-party works with their own licenses; check them before commercial
-use. grainfix isn't affiliated with any AI music service. Only process audio you have the rights to.
+use. rikishi isn't affiliated with any AI music service. Only process audio you have the rights to.
 
 ## Development
 

@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "grainfix"
+name = "rikishi"
 version = "0.1.0"
 description = "Repair, remix and master AI-generated songs: remove the grain, dry up washy vocals, deliver streaming-ready masters."
 readme = "README.md"
@@ -31,13 +31,13 @@ apollo = ["omegaconf>=2.3", "huggingface_hub>=0.20"]
 dev = ["pytest>=7"]
 
 [project.scripts]
-grainfix = "grainfix.cli:main"
+rikishi = "rikishi.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-"grainfix.player" = ["index.html"]
+"rikishi.player" = ["index.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

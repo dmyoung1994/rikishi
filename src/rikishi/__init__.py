@@ -1,4 +1,4 @@
-"""grainfix: repair, remix and master AI-generated songs."""
+"""rikishi: repair, remix and master AI-generated songs."""
 from .debird import debird
 from .metrics import birdies, report
 

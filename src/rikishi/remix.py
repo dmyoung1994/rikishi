@@ -37,7 +37,7 @@ def _lp(x, sr, f, order=2):
 
 
 def remix(stems: dict[str, np.ndarray], sr: int, cfg: RemixConfig = RemixConfig(), log=print):
-    """stems: output of grainfix.separate.separate (optionally with a restored vocal_dry).
+    """stems: output of rikishi.separate.separate (optionally with a restored vocal_dry).
     Returns (mix, processed_stems, log_dict)."""
     L: dict = {}
     ref = {k: lufs(stems[k], sr) for k in ("drums", "bass", "guitar", "music")}

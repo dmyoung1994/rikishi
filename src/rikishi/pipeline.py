@@ -49,7 +49,7 @@ def run(input_path: str, out_dir: str, target_lufs: float = -11.5, ceiling_dbtp:
 
     log("[4/5] mastering")
     z, master_log = master(mix, sr, target_lufs, ceiling_dbtp, log=log)
-    files = export(z, sr, out_dir, f"{name} - grainfix master", ceiling_dbtp)
+    files = export(z, sr, out_dir, f"{name} - rikishi master", ceiling_dbtp)
 
     log("[5/5] measuring")
     rep = dict(input=os.path.basename(input_path), seconds=round(time.time() - t0, 1),
@@ -59,8 +59,8 @@ def run(input_path: str, out_dir: str, target_lufs: float = -11.5, ceiling_dbtp:
         json.dump(rep, fh, indent=1)
     if make_player:
         from .player import build, suggest_jumps
-        build(input_path, files["hires_wav"], os.path.join(out_dir, "ab-player"), "Original", "grainfix master",
-              title=f"{name}: original vs grainfix", jumps=suggest_jumps(z, sr))
+        build(input_path, files["hires_wav"], os.path.join(out_dir, "ab-player"), "Original", "rikishi master",
+              title=f"{name}: original vs rikishi", jumps=suggest_jumps(z, sr))
     _summary(rep, log)
     return rep
 
@@ -78,7 +78,7 @@ def run_mix_only(input_path: str, out_dir: str, target_lufs: float = -11.5, ceil
     y, rlog = repair_mix(x, sr, use_debird)
     log("[2/3] mastering")
     z, mlog = master(y, sr, target_lufs, ceiling_dbtp, log=log)
-    files = export(z, sr, out_dir, f"{name} - grainfix master", ceiling_dbtp)
+    files = export(z, sr, out_dir, f"{name} - rikishi master", ceiling_dbtp)
     log("[3/3] measuring")
     rep = dict(input=os.path.basename(input_path), seconds=round(time.time() - t0, 1),
                before=report(x, sr), after=report(z, sr), files={k: os.path.basename(v) for k, v in files.items()},
@@ -87,8 +87,8 @@ def run_mix_only(input_path: str, out_dir: str, target_lufs: float = -11.5, ceil
         json.dump(rep, fh, indent=1)
     if make_player:
         from .player import build, suggest_jumps
-        build(input_path, files["hires_wav"], os.path.join(out_dir, "ab-player"), "Original", "grainfix master",
-              title=f"{name}: original vs grainfix", jumps=suggest_jumps(z, sr))
+        build(input_path, files["hires_wav"], os.path.join(out_dir, "ab-player"), "Original", "rikishi master",
+              title=f"{name}: original vs rikishi", jumps=suggest_jumps(z, sr))
     _summary(rep, log)
     return rep
 
