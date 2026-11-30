@@ -141,10 +141,10 @@ def render(paths: list[str], out_dir: str, labels: list[str] | None = None, at: 
         D = zs[-1][0] - zs[0][0]
         D = np.clip(D - np.median(D, axis=1, keepdims=True), -12, 12)
         fig, ax = plt.subplots(figsize=(11, 6))
-        im = ax.imshow(D, aspect="auto", origin="lower", cmap="RdBu_r", vmin=-12, vmax=12, extent=zs[0][1],
+        im = ax.imshow(D, aspect="auto", origin="lower", cmap="RdBu", vmin=-12, vmax=12, extent=zs[0][1],
                        interpolation="nearest")
         fig.colorbar(im, ax=ax, label="dB")
-        ax.set_title(f"{labels[-1]} minus {labels[0]}, steady EQ removed (blue = removed, red = added), "
+        ax.set_title(f"{labels[-1]} minus {labels[0]}, steady EQ removed (red = removed, blue = added), "
                      f"{t0:.1f}-{t0 + zoom_s:.1f} s", fontsize=10)
         ax.set_xlabel("seconds"); ax.set_ylabel("kHz")
         fig.tight_layout(); files["grain_diff"] = os.path.join(out_dir, "grain_diff.png")

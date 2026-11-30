@@ -120,7 +120,7 @@ level changes. `spectrograms.json` records the zoom position.
 | Image | What it shows | Good | Bad |
 |---|---|---|---|
 | `grain.png` | 2–12 kHz, 1.5 s, fine time resolution. **This is where you see grain.** | Long smooth horizontal lines (voice and instrument harmonics) on a soft, even noise texture | A "static" of short bright horizontal dashes (10–80 ms) scattered between and above the harmonics. Those are birdies, the crunchy sound. They should be clearly fewer in the master. |
-| `grain_diff.png` | master minus original over the same zoom, with steady EQ subtracted (EQ appears in `tonal_balance.png`), so only short-lived changes show. Blue means removed, red means added. | Short blue dashes (removed birdies) on a mostly neutral background | Blue tracing the long harmonic lines means the tone itself got removed. Red speckle or haze between notes means added noise or exciter hash. |
+| `grain_diff.png` | master minus original over the same zoom, with steady EQ subtracted (EQ appears in `tonal_balance.png`), so only short-lived changes show. Red means removed, blue means added. | Short red dashes (removed birdies) on a mostly neutral background | Red tracing the long harmonic lines means the tone itself got removed. Blue speckle or haze between notes means added noise or exciter hash. |
 | `overview.png` | Whole song, 30 Hz–24 kHz, log frequency | Clear section changes (verse/chorus), clean transients (vertical lines), similar overall shape | A hard horizontal ceiling near 16 kHz is codec bandwidth: normal, not fixable. Vertical smearing after words means reverb wash. A uniformly "full" image means over-compression. |
 | `tonal_balance.png` | Long-term spectrum of each file and the dashed studio reference | The master's curve sits between the original and the reference, and is smooth | Big bumps or dips of more than 3 dB that the original didn't have; lows far above the reference (boomy); top end far below it (dull) |
 | `dynamics.png` | Momentary loudness (solid) and 100 ms peaks (dotted) | A 6–12 dB gap between peaks and loudness, and louder choruses than verses | The gap shrinks below about 5 dB, peaks sit flat at the ceiling, or regular dips follow the kick drum (pumping) |
@@ -207,7 +207,7 @@ makes AI vocals sound "crunchy".
 ![rikishi minus original in a busy chorus, steady EQ removed](docs/images/grain-diff-chorus.png)
 
 The master minus the original over a dense chorus (3:08), with the steady EQ change subtracted so
-only short-lived changes are left. Blue means removed, red means added. Each short blue dash is a
+only short-lived changes are left. Red means removed, blue means added. Each short red dash is a
 birdie, a 10–80 ms tonal fragment that sticks out of the noise and sounds metallic. The de-birder
 pulled dozens of them down by 3–10 dB in these 1.5 seconds alone. Everything else stays close to neutral: the long
 harmonic lines and the drum hits (the faint vertical stripes) aren't touched.
@@ -216,9 +216,9 @@ harmonic lines and the drum hits (the faint vertical stripes) aren't touched.
 
 ![Apollo minus no-Apollo on the exposed vocal](docs/images/apollo-diff-vocal.png)
 
-The same vocal passage, comparing two rikishi runs: with Apollo minus without it. The big blue
+The same vocal passage, comparing two rikishi runs: with Apollo minus without it. The big red
 blocks are the gaps around the voice, where Apollo removes up to about 10 dB more codec hiss. The
-"s" at 161.5 s (red, 6–9 kHz) is kept, not dulled. Across the whole song the two runs measure
+"s" at 161.5 s (blue, 6–9 kHz) is kept, not dulled. Across the whole song the two runs measure
 almost the same (birdies 20.8 without Apollo, 20.0 with it; loudness, peaks and tone within
 0.1 dB), so you'll hear Apollo mostly in quiet, exposed vocal moments.
 
