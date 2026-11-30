@@ -204,7 +204,7 @@ makes AI vocals sound "crunchy".
 
 #### Birdies removed in a busy chorus
 
-![rikishi minus original in a busy chorus, steady EQ removed](docs/images/grain-diff-chorus.png)
+![rikishi minus original in a busy chorus, steady EQ removed](docs/images/grain-diff-chorus-v2.png)
 
 The master minus the original over a dense chorus (3:08), with the steady EQ change subtracted so
 only short-lived changes are left. Red means removed, blue means added. Each short red dash is a
@@ -214,7 +214,7 @@ harmonic lines and the drum hits (the faint vertical stripes) aren't touched.
 
 #### What Apollo adds
 
-![Apollo minus no-Apollo on the exposed vocal](docs/images/apollo-diff-vocal.png)
+![Apollo minus no-Apollo on the exposed vocal](docs/images/apollo-diff-vocal-v2.png)
 
 The same vocal passage, comparing two rikishi runs: with Apollo minus without it. The big red
 blocks are the gaps around the voice, where Apollo removes up to about 10 dB more codec hiss. The
