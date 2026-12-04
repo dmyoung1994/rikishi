@@ -27,7 +27,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-separate = ["audio-separator>=0.49", "omegaconf>=2.3"]
+separate = ["audio-separator>=0.49", "onnxruntime>=1.17", "omegaconf>=2.3"]
 dev = ["pytest>=7"]
 
 [project.scripts]

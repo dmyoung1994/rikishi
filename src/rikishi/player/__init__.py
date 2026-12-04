@@ -6,6 +6,7 @@ import http.server
 import json
 import os
 import shutil
+import socket
 import threading
 import webbrowser
 from importlib import resources
@@ -59,11 +60,41 @@ def build(a_path: str, b_path: str, out_dir: str, a_label: str = "Original", b_l
     return out_dir
 
 
+class _NoCacheHandler(http.server.SimpleHTTPRequestHandler):
+    # Every player names its audio a.flac and b.flac, so a browser that cached
+    # another song's player would otherwise play that song here.
+    def end_headers(self) -> None:
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
+class _ExclusiveServer(http.server.ThreadingHTTPServer):
+    # http.server sets SO_REUSEADDR, which on Windows lets a second server bind
+    # a port another one is already listening on; the old one then answers.
+    allow_reuse_address = False
+
+    def server_bind(self) -> None:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def serve(folder: str, port: int = 8765, open_browser: bool = True) -> None:
-    """Serve the player on http://127.0.0.1:<port> (browsers won't load audio from file:// pages)."""
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=folder)
-    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
-    url = f"http://127.0.0.1:{port}/"
+    """Serve the player on http://127.0.0.1:<port> (browsers won't load audio from file:// pages).
+
+    If the port is taken (say, by another song's player), the next free one is used."""
+    handler = functools.partial(_NoCacheHandler, directory=folder)
+    for candidate in range(port, port + 50):
+        try:
+            httpd = _ExclusiveServer(("127.0.0.1", candidate), handler)
+            break
+        except OSError:
+            continue
+    else:
+        raise SystemExit(f"No free port between {port} and {port + 49}; pass --port.")
+    if candidate != port:
+        print(f"Port {port} is in use (another player?), using {candidate}.")
+    url = f"http://127.0.0.1:{candidate}/"
     print(f"A/B player at {url}  (Ctrl+C to stop)")
     if open_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
