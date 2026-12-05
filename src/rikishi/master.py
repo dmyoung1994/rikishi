@@ -9,10 +9,7 @@ import soundfile as sf
 from .audio import resample, save, tpdf_dither, true_peak_db
 from .debird import debird
 from .dsp import compress, decrunch, eq, lufs, match_eq, mono_bass, tp_limit
-
-#: 'Halfway to a modern studio balance' target (octave bands, dB relative to 500-1000 Hz).
-STUDIO_TARGET = {"40-60": 7.5, "60-120": 8.5, "120-250": 4.5, "250-500": 1.5, "1-2k": -2.8,
-                 "2-4k": -7.5, "4-8k": -14.0, "8-12k": -18.5, "12-16k": -23.5}
+from .genres import STUDIO_TARGET  # noqa: F401  (re-exported: the default target, the pop preset's)
 
 
 def master(x: np.ndarray, sr: int, target_lufs: float = -11.5, ceiling_dbtp: float = -1.0,

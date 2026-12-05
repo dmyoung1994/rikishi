@@ -6,6 +6,7 @@ import os
 import time
 
 from .audio import load, resample, save, to_stereo
+from .genres import preset
 from .master import export, master, repair_mix
 from .metrics import report
 from .remix import RemixConfig, remix
@@ -18,11 +19,16 @@ def _work_sr(sr: int) -> int:
 def run(input_path: str, out_dir: str, target_lufs: float = -11.5, ceiling_dbtp: float = -1.0,
         cfg: RemixConfig | None = None, use_apollo: bool = True, apollo_weights: str | None = None,
         model_dir: str | None = None, name: str | None = None, keep_stems: bool = True,
-        make_player: bool = True, make_spectrograms: bool = True, log=print) -> dict:
-    """Full studio pipeline. Returns the report dict (also written to <out>/report.json)."""
+        make_player: bool = True, make_spectrograms: bool = True, genre: str | None = None,
+        log=print) -> dict:
+    """Full studio pipeline. Returns the report dict (also written to <out>/report.json).
+
+    genre picks the master's tonal target and bass mono point (rikishi.genres); the stem and
+    loudness settings of a preset are applied by the caller (cfg, target_lufs)."""
     from .separate import separate  # heavy optional dependency
     t0 = time.time()
     cfg = cfg or RemixConfig()
+    g = preset(genre)
     name = name or os.path.splitext(os.path.basename(input_path))[0]
     os.makedirs(out_dir, exist_ok=True)
 
@@ -41,20 +47,35 @@ def run(input_path: str, out_dir: str, target_lufs: float = -11.5, ceiling_dbtp:
         stems = separate(x, sr, os.path.join(out_dir, "stems_apollo"), model_dir=model_dir,
                          vocal_override=restored, log=log)
 
+    voice_log = None
+    if cfg.clean_voice_db:
+        log(f"  voice clean-up: haze between the harmonics down up to {cfg.clean_voice_db:g} dB")
+        from .voice import clean_voice, harmonic_clarity, track_pitch
+        pitch = track_pitch(stems["vocal_dry"], sr)
+        before = harmonic_clarity(stems["vocal_dry"], sr, pitch)
+        stems = dict(stems)
+        stems["vocal_dry"], voice_log = clean_voice(stems["vocal_dry"], sr, cfg.clean_voice_db, pitch=pitch)
+        voice_log["clarity_db_before"] = before
+        voice_log["clarity_db_after"] = harmonic_clarity(stems["vocal_dry"], sr, pitch)
+        log(f"  harmonic clarity (dB) {before} -> {voice_log['clarity_db_after']}")
+
     log("[3/5] studio remix")
     mix, processed, remix_log = remix(stems, sr, cfg, log=log)
+    if voice_log:
+        remix_log["voice_cleanup"] = voice_log
     if keep_stems:
         for k, v in processed.items():
             save(os.path.join(stem_dir, "processed", f"{k}.wav"), v, sr)
 
     log("[4/5] mastering")
-    z, master_log = master(mix, sr, target_lufs, ceiling_dbtp, log=log)
+    z, master_log = master(mix, sr, target_lufs, ceiling_dbtp, tonal_target=g["target"],
+                           mono_below_hz=g["mono_below_hz"], log=log)
     files = export(z, sr, out_dir, f"{name} - rikishi master", ceiling_dbtp)
 
     log("[5/5] measuring")
-    rep = dict(input=os.path.basename(input_path), seconds=round(time.time() - t0, 1),
+    rep = dict(input=os.path.basename(input_path), genre=g["name"], seconds=round(time.time() - t0, 1),
                before=report(x, sr), after=report(z, sr), files={k: os.path.basename(v) for k, v in files.items()},
-               remix=_jsonable(remix_log), master=_jsonable(master_log))
+               tonal_target=g["target"], remix=_jsonable(remix_log), master=_jsonable(master_log))
     with open(os.path.join(out_dir, "report.json"), "w", encoding="utf-8") as fh:
         json.dump(rep, fh, indent=1)
     if make_player:
@@ -62,16 +83,17 @@ def run(input_path: str, out_dir: str, target_lufs: float = -11.5, ceiling_dbtp:
         build(input_path, files["hires_wav"], os.path.join(out_dir, "ab-player"), "Original", "rikishi master",
               title=f"{name}: original vs rikishi", jumps=suggest_jumps(z, sr))
     if make_spectrograms:
-        _spectrograms(input_path, files["hires_wav"], out_dir, log)
+        _spectrograms(input_path, files["hires_wav"], out_dir, log, g)
     _summary(rep, log)
     return rep
 
 
 def run_mix_only(input_path: str, out_dir: str, target_lufs: float = -11.5, ceiling_dbtp: float = -1.0,
                  use_debird: bool = True, name: str | None = None, make_player: bool = True,
-                 make_spectrograms: bool = True, log=print) -> dict:
+                 make_spectrograms: bool = True, genre: str | None = None, log=print) -> dict:
     """No separation: repair the full mix (de-bird + de-crunch) and master it. Fast, CPU-only."""
     t0 = time.time()
+    g = preset(genre)
     name = name or os.path.splitext(os.path.basename(input_path))[0]
     os.makedirs(out_dir, exist_ok=True)
     x, sr0 = load(input_path)
@@ -80,12 +102,13 @@ def run_mix_only(input_path: str, out_dir: str, target_lufs: float = -11.5, ceil
     log("[1/3] repairing the mix")
     y, rlog = repair_mix(x, sr, use_debird)
     log("[2/3] mastering")
-    z, mlog = master(y, sr, target_lufs, ceiling_dbtp, log=log)
+    z, mlog = master(y, sr, target_lufs, ceiling_dbtp, tonal_target=g["target"],
+                     mono_below_hz=g["mono_below_hz"], log=log)
     files = export(z, sr, out_dir, f"{name} - rikishi master", ceiling_dbtp)
     log("[3/3] measuring")
-    rep = dict(input=os.path.basename(input_path), seconds=round(time.time() - t0, 1),
+    rep = dict(input=os.path.basename(input_path), genre=g["name"], seconds=round(time.time() - t0, 1),
                before=report(x, sr), after=report(z, sr), files={k: os.path.basename(v) for k, v in files.items()},
-               repair=_jsonable(rlog), master=_jsonable(mlog))
+               tonal_target=g["target"], repair=_jsonable(rlog), master=_jsonable(mlog))
     with open(os.path.join(out_dir, "report.json"), "w", encoding="utf-8") as fh:
         json.dump(rep, fh, indent=1)
     if make_player:
@@ -93,15 +116,16 @@ def run_mix_only(input_path: str, out_dir: str, target_lufs: float = -11.5, ceil
         build(input_path, files["hires_wav"], os.path.join(out_dir, "ab-player"), "Original", "rikishi master",
               title=f"{name}: original vs rikishi", jumps=suggest_jumps(z, sr))
     if make_spectrograms:
-        _spectrograms(input_path, files["hires_wav"], out_dir, log)
+        _spectrograms(input_path, files["hires_wav"], out_dir, log, g)
     _summary(rep, log)
     return rep
 
 
-def _spectrograms(input_path: str, master_path: str, out_dir: str, log) -> None:
+def _spectrograms(input_path: str, master_path: str, out_dir: str, log, g: dict) -> None:
     from .spectro import render
     d = os.path.join(out_dir, "spectrograms")
-    render([input_path, master_path], d, ["original", "rikishi"])
+    render([input_path, master_path], d, ["original", "rikishi"], reference=g["target"],
+           reference_label=f"{g['name']} target (band average)")
     log(f"  spectrograms: {d}")
 
 

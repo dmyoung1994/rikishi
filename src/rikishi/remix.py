@@ -8,8 +8,10 @@ import numpy as np
 from scipy import signal
 
 from .debird import debird
+from .deess import deess_vocal
 from .dsp import (compress, convolve, decrunch, eq, exciter, gain_to_lufs, keyed_band_duck, lufs, ms_width,
                   plate_ir, rel_dyn_eq, saturate, transient)
+from .vocal_balance import balance_vocal
 
 
 @dataclass
@@ -25,7 +27,12 @@ class RemixConfig:
     guitar_duck_db: float = 1.5
     drum_punch_db: float = 2.5           # transient boost cap
     vocal_comp: tuple = (-25.0, 3.0)     # (threshold dB at -20 LUFS, ratio) leveling stage
+    bass_comp: tuple = (-23.0, 3.0)      # (threshold dB at -20 LUFS, ratio) on the bass stem
+    clean_voice_db: float | None = None  # voice clean-up depth (rikishi.voice); None = off
     extra: dict = field(default_factory=dict)
+    balance_responses: bool = True
+    vocal_static_db: float | None = None  # set explicitly for a stronger dry-vocal cleanup
+    vocal_ess_db: float | None = None
 
 
 def _hp(x, sr, f, order=2):
@@ -45,9 +52,15 @@ def remix(stems: dict[str, np.ndarray], sr: int, cfg: RemixConfig = RemixConfig(
 
     # ---------------- vocal
     log("  vocal chain")
-    vsrc = stems["vocal_dry"].copy()
+    vsrc = stems["vocal_dry"]
     if cfg.keep_room_db is not None:
-        vsrc = vsrc + stems["vocal_room"] * 10 ** (cfg.keep_room_db / 20)
+        if cfg.balance_responses:
+            depth = 6.0 if cfg.vocal_static_db is None else cfg.vocal_static_db
+            vsrc, L["vocal_response_balance"] = balance_vocal(
+                vsrc, stems["vocal_room"], sr, cfg.keep_room_db, static_depth_db=depth)
+            L["vocal_response_balance"]["static_depth_db"] = depth
+        else:
+            vsrc = vsrc + stems["vocal_room"] * 10 ** (cfg.keep_room_db / 20)
     v = _hp(vsrc, sr, 90)
     music = music + (vsrc - v)                       # low end removed from the vocal isn't lost
     if cfg.debird:
@@ -61,17 +74,20 @@ def remix(stems: dict[str, np.ndarray], sr: int, cfg: RemixConfig = RemixConfig(
     v, L["vocal_level_comp"] = compress(v, sr, thr=cfg.vocal_comp[0], ratio=cfg.vocal_comp[1], att_ms=12,
                                         rel_ms=160, knee=8, sc_hp=150)
     v = saturate(v, drive=2.2, mix=0.18)
-    v = exciter(v, sr, (3000, 7000), hp=8500, drive=4, level_db=-16)
-    v = eq(v, sr, [("highshelf", 10500, 1.5, 0.7)])
+    if cfg.vocal_static_db is None or not cfg.balance_responses or cfg.keep_room_db is None:
+        v = exciter(v, sr, (3000, 7000), hp=8500, drive=4, level_db=-16)
+        v = eq(v, sr, [("highshelf", 10500, 1.5, 0.7)])
+    if cfg.vocal_ess_db:
+        v, L["vocal_ess_repair"] = deess_vocal(v, sr, cfg.vocal_ess_db)
     lv = lufs(v, sr)
     plate = convolve(_lp(_hp(v, sr, 300), sr, 7000), plate_ir(sr, rt=(1.8, 1.4, 0.8), predelay_ms=28))
-    vbus = v + plate * 10 ** ((lv - cfg.plate_below_lu - lufs(plate, sr)) / 20)
+    vbus = v + gain_to_lufs(plate, sr, lv - cfg.plate_below_lu)
     if cfg.slap_below_lu is not None:
         d = int(0.095 * sr)
         slap = np.zeros_like(v)
         slap[d:] = _lp(_hp(v, sr, 400), sr, 4500)[:-d]
-        vbus = vbus + slap * 10 ** ((lv - cfg.slap_below_lu - lufs(slap, sr)) / 20)
-    vbus = vbus * 10 ** ((lufs(stems["vocals_raw"], sr) + cfg.vocal_offset_db - lufs(vbus, sr)) / 20)
+        vbus = vbus + gain_to_lufs(slap, sr, lv - cfg.slap_below_lu)
+    vbus = gain_to_lufs(vbus, sr, lufs(stems["vocals_raw"], sr) + cfg.vocal_offset_db)
 
     # ---------------- drums
     log("  drums chain")
@@ -88,7 +104,7 @@ def remix(stems: dict[str, np.ndarray], sr: int, cfg: RemixConfig = RemixConfig(
     # ---------------- bass
     log("  bass chain")
     b = gain_to_lufs(_hp(stems["bass"], sr, 30), sr, -20)
-    b, L["bass_comp"] = compress(b, sr, thr=-23, ratio=3, att_ms=15, rel_ms=140, knee=6)
+    b, L["bass_comp"] = compress(b, sr, thr=cfg.bass_comp[0], ratio=cfg.bass_comp[1], att_ms=15, rel_ms=140, knee=6)
     b = eq(saturate(b, drive=3.0, mix=0.2), sr, [("peak", 220, -1.5, 1.0)])
     b = np.repeat(b.mean(1, keepdims=True), 2, 1)
     b = gain_to_lufs(b, sr, ref["bass"] + cfg.bass_offset_db)

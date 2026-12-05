@@ -268,7 +268,10 @@ def tp_limit(x, sr, ceiling_db=-1.0, look_ms=1.5, rel_ms=120, os=4, iters=4):
 
 
 def gain_to_lufs(x, sr, target):
-    return x * 10 ** ((target - lufs(x, sr)) / 20)
+    current = lufs(x, sr)
+    if not np.isfinite(current) or not np.isfinite(target):
+        return x
+    return x * 10 ** ((target - current) / 20)
 
 
 # ================================================================ mix tools
@@ -372,14 +375,36 @@ BANDS = {"40-60": (40, 60), "60-120": (60, 120), "120-250": (120, 250), "250-500
          "1-2k": (1000, 2000), "2-4k": (2000, 4000), "4-8k": (4000, 8000), "8-12k": (8000, 12000), "12-16k": (12000, 16000)}
 
 
+def _eq_curve(f, gains: np.ndarray) -> np.ndarray:
+    """Gain (dB) at frequencies f for per-band gains: band centres joined in log frequency, 500-1000 Hz
+    (the reference band) held at 0, then smoothed over 1/6 octave. The smoothing is in octaves, not
+    Hz: a fixed width in Hz is wider than a whole band in the bass and smeared the low bands together
+    (asking +3 dB at 60-120 Hz between cuts on either side used to lower it)."""
+    keys = list(BANDS)
+    cs = [np.sqrt(a * b) for a, b in BANDS.values()]
+    ref = keys.index("1-2k")
+    cs = [20, cs[0] * 0.75] + cs[:ref] + [np.sqrt(500 * 1000)] + cs[ref:] + [24000]
+    gd = [gains[0], gains[0]] + list(gains[:ref]) + [0.0] + list(gains[ref:]) + [gains[-1]]
+    grid = np.linspace(np.log2(20), np.log2(24000), 1200)  # ~1/116 octave steps
+    g = np.interp(grid, np.log2(cs), gd)
+    sigma = (1 / 6) / (grid[1] - grid[0])
+    k = np.exp(-0.5 * (np.arange(-int(3 * sigma), int(3 * sigma) + 1) / sigma) ** 2)
+    g = np.convolve(np.pad(g, len(k) // 2, mode="edge"), k / k.sum(), mode="valid")
+    return np.interp(np.log2(np.maximum(f, 20)), grid, g)
+
+
 def match_eq(x, sr, target, max_db=4.0):
-    """Static zero-phase tonal match toward a target octave profile (dB re 500-1k), smooth in log-f."""
+    """Static zero-phase tonal match toward a target octave profile (dB re 500-1k).
+
+    Band gains are clipped to +-max_db. One correction pass measures what the first got and makes up
+    the shortfall, because neighbouring bands' gains pull on each other."""
     cur = octave_profile(x, sr)
-    cs = np.array([np.sqrt(a * b) for a, b in BANDS.values()])
-    gd = np.array([np.clip(target[k] - cur[k], -max_db, max_db) for k in BANDS])
-    cs = np.concatenate([[20], cs[:1] * 0.75, cs, [20000]]); gd = np.concatenate([[gd[0]], [gd[0]], gd, [gd[-1]]])
+    want = np.array([np.clip(target[k] - cur[k], -max_db, max_db) for k in BANDS])
     f, Z = stft(x, sr)
-    g_db = np.interp(np.log2(np.maximum(f, 20)), np.log2(cs), gd)
-    g_db = np.convolve(np.pad(g_db, 4, mode="edge"), np.ones(9) / 9, mode="valid")
-    y = istft(Z * (10 ** (g_db / 20))[None, :, None], sr, len(x))
-    return y, dict(zip(BANDS, gd[2:-1].round(1).tolist()))
+    gd = want.copy()
+    for i in range(2):
+        y = istft(Z * (10 ** (_eq_curve(f, gd) / 20))[None, :, None], sr, len(x))
+        if i == 0:
+            got = octave_profile(y, sr)
+            gd = np.clip(gd + (want - np.array([got[k] - cur[k] for k in BANDS])), -max_db - 2, max_db + 2)
+    return y, dict(zip(BANDS, want.round(1).tolist()))

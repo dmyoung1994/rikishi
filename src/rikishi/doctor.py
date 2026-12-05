@@ -54,6 +54,11 @@ def _apollo():
     return "ok"
 
 
+def _pitch():
+    import torchcrepe  # noqa: F401
+    return "ok"
+
+
 def doctor() -> dict:
     sep_fix = 'pip install "rikishi[separate] @ git+https://github.com/dmyoung1994/rikishi"'
     torch_fix = ("GPU: pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128 "
@@ -68,6 +73,7 @@ def doctor() -> dict:
         _check("separator", _separator, sep_fix + "  (if the error mentions torchvision::nms, reinstall torch and "
                "torchvision together from the same index)", "rikishi run"),
         _check("apollo", _apollo, sep_fix, "rikishi run (skip with --no-apollo)"),
+        _check("pitch", _pitch, sep_fix, "rikishi run --clean-voice"),
     ]
     ok = {c["name"]: c["ok"] for c in checks}
     torch_info = checks[3]["detail"] if ok["torch"] and isinstance(checks[3]["detail"], dict) else {}
@@ -76,6 +82,7 @@ def doctor() -> dict:
         "master (fast, no separation)": ok["python"] and ok["core"],
         "run (full pipeline)": all(ok[k] for k in ("python", "core", "torch", "separator", "apollo")),
         "read compressed input (m4a/mp3/opus)": ok["ffmpeg"],
+        "run --clean-voice": all(ok[k] for k in ("python", "core", "torch", "separator", "apollo", "pitch")),
     }
     notes = []
     if ok["torch"] and not torch_info.get("cuda"):

@@ -67,6 +67,21 @@ Choose the command:
 | Compare any two files | `rikishi compare a.wav b.wav -o ab-player` and `rikishi spectrogram a.wav b.wav -o spec` |
 | Numbers only | `rikishi measure file1 file2 ...` (JSON to stdout) |
 
+Pass the song's genre with `--genre` (works with `run` and `master`). What a finished master sounds
+like differs by genre, most of all in the low end, and the master EQ pulls the song halfway toward
+the genre's tonal target:
+
+| `--genre` | Target and settings | Use for |
+|---|---|---|
+| `pop` (default) | Modern studio balance, −11.5 LUFS | Pop, and anything that fits no other preset |
+| `edm` | +3–4 dB sub and bass, brighter top, lighter bass compression, harder kicks, −10 LUFS | EDM, house, dance, electropop |
+| `hiphop` | +3–4.5 dB sub and bass, a little more vocal presence, −10 LUFS | Hip-hop, trap, R&B with 808s |
+| `rock` | Less sub, more 2–8 kHz bite, −10.5 LUFS | Rock, punk, metal, indie |
+| `acoustic` | Light low end, gentle drums, −14 LUFS | Folk, singer-songwriter, ballads, jazz |
+
+`--lufs` and `--bass-db` override the preset. If you can't tell the genre, use `pop`. `report.json`
+records `genre` and `tonal_target`, and `tonal_balance.png` draws the genre's target.
+
 For unattended runs, always pass an explicit `-o OUTDIR`. Never run `rikishi serve` or
 `compare --serve` in a non-interactive shell: both block until killed.
 
@@ -92,7 +107,7 @@ Read `OUTDIR/report.json`. `before` and `after` have the same keys:
 
 | Key | Pass when (`after`) |
 |---|---|
-| `lufs_i` | within ±0.3 of `--lufs` (default −11.5) |
+| `lufs_i` | within ±0.3 of `--lufs` (default: the genre's, −11.5 for pop) |
 | `true_peak_dbtp` | ≤ `--ceiling` (default −1.0) |
 | `birdies_per_s_per_khz` | at or below `birdies_noise_baseline` (21.6), and well below `before` |
 | `crest_db` | ≥ 8. Lower means over-limited: rerun with a quieter `--lufs`, such as −13 |
@@ -122,7 +137,7 @@ level changes. `spectrograms.json` records the zoom position.
 | `grain.png` | 2–12 kHz, 1.5 s, fine time resolution. **This is where you see grain.** | Long smooth horizontal lines (voice and instrument harmonics) on a soft, even noise texture | A "static" of short bright horizontal dashes (10–80 ms) scattered between and above the harmonics. Those are birdies, the crunchy sound. They should be clearly fewer in the master. |
 | `grain_diff.png` | master minus original over the same zoom, with steady EQ subtracted (EQ appears in `tonal_balance.png`), so only short-lived changes show. Red means removed, blue means added. | Short red dashes (removed birdies) on a mostly neutral background | Red tracing the long harmonic lines means the tone itself got removed. Blue speckle or haze between notes means added noise or exciter hash. |
 | `overview.png` | Whole song, 30 Hz–24 kHz, log frequency | Clear section changes (verse/chorus), clean transients (vertical lines), similar overall shape | A hard horizontal ceiling near 16 kHz is codec bandwidth: normal, not fixable. Vertical smearing after words means reverb wash. A uniformly "full" image means over-compression. |
-| `tonal_balance.png` | Long-term spectrum of each file and the dashed studio reference | The master's curve sits between the original and the reference, and is smooth | Big bumps or dips of more than 3 dB that the original didn't have; lows far above the reference (boomy); top end far below it (dull) |
+| `tonal_balance.png` | Long-term spectrum of each file and the dashed target of the `--genre` | The master's curve sits between the original and the reference, and is smooth | Big bumps or dips of more than 3 dB that the original didn't have; lows far above the reference (boomy); top end far below it (dull) |
 | `dynamics.png` | Momentary loudness (solid) and 100 ms peaks (dotted) | A 6–12 dB gap between peaks and loudness, and louder choruses than verses | The gap shrinks below about 5 dB, peaks sit flat at the ceiling, or regular dips follow the kick drum (pumping) |
 
 To check the vocal specifically, find a passage where the voice is exposed: look for strong
@@ -139,8 +154,17 @@ re-run takes about a minute instead of four. A new folder separates from scratch
 | Vocal very dry, with more dashes on the voice than before | `--room-db -3` |
 | Vocal buried under the music | `--vocal-db 2` |
 | Lows far above the reference, boomy | `--bass-db -3` |
+| Low end far under the reference, the bass has lost its weight (EDM, hip-hop) | the right `--genre` (`edm`, `hiphop`), or `--bass-db 2` |
 | Gap in `dynamics.png` under 5 dB, or `crest_db` < 8 | `--lufs -13` (or −14, Spotify's playback level) |
 | Highs duller than the original in `grain_diff.png` | try `--no-apollo` and compare both runs |
+| Voice fuzzy or hazy (common with cheaper AI models): in `grain.png` on an exposed vocal, the gaps between the voice's harmonic lines are filled with speckle | `--clean-voice` (10 dB; try `--clean-voice 6` if held notes turn synthetic). `report.json` → `remix.voice_cleanup` gives `clarity_db_before` / `_after`: harmonics above the haze between them, per band, higher is cleaner |
+
+`--clean-voice` tracks one pitch and protects other prominent sustained tones, but it cannot
+reliably distinguish every harmony from haze. Compare harmony passages by ear; reduce the depth
+or omit the option if backing voices lose detail. Its clarity score measures the tracked pitch,
+so a higher score does not establish that harmonies were preserved. For a less processed
+alternative to the full stem remix, try `rikishi master song.m4a --no-debird` and compare it
+at matched loudness; the original mix may already contain audible artifacts.
 | A specific stem sounds wrong | look at `OUTDIR/stems/processed/*.wav` with `rikishi spectrogram` |
 
 Make one change at a time. Before each re-run, copy the current 24-bit master aside (for example
@@ -169,6 +193,7 @@ Songs from AI music generators (and their compressed downloads) tend to share th
 | **Birdies:** short tonal fragments that pop out of the noise floor | Metallic, crunchy, "grainy" highs | Finds every short-lived prominent spectral peak and pulls it down to the level around it (de-bird) |
 | **Lossy-codec smear on the vocal** | Swirly, papery voice | Apollo neural restoration, then an EQ match back to the original tone |
 | **Frame-to-frame sparkle** | Fizzy, flickering top end | Time-median de-crunch with onset protection and tonal compensation |
+| **Hazy voice from cheaper models** (fuzz between the harmonics, part of the voice itself, so denoisers miss it) | Fuzzy, low-fi singing | `--clean-voice`: follows the sung pitch with CREPE and turns down the haze between the harmonics above 2.5 kHz, only while a note is held |
 | **Washy baked-in reverb on the vocal** (often only ~2 LU below the dry voice) | Smeared, distant, obviously-AI vocal | De-reverb model, then a controlled amount of the original room plus a new plate and slapback |
 | **Harsh presence and sibilance peaks** | Pokey 2.5–5 kHz, spitty "s" sounds | Dynamic EQ that acts only on the peaks (thresholds set from the track's own level distribution) |
 | **Dark, bass-heavy balance** | Muddy, dull on small speakers | Per-stem EQ, bass harmonics, and a gentle match EQ toward a modern studio tonal balance |
@@ -262,12 +287,27 @@ rikishi doctor                          # check the installation (JSON)
 | `--lufs`, `--ceiling` | −11.5, −1.0 | Master loudness and true-peak ceiling |
 | `--room-db` | −6 | How much of the vocal's original reverb to keep |
 | `--dry-vocal` | off | Keep none of it (cleanest, but exposes more grain) |
+| `--no-response-balance` | off | Skip automatic protection and gentle leveling of distinct vocal responses in the de-reverb remainder |
+| `--vocal-static-db` | unset | Apply a stronger static cut between dry vocal harmonics (6–18 dB) and skip the vocal exciter and air boost |
+| `--vocal-ess-db` | unset | Reduce harsh vocal consonants with up to 1–15 dB of targeted treble attenuation |
 | `--vocal-db`, `--bass-db` | +1, −1.5 | Stem level changes vs the original balance |
 | `--no-apollo` | off | Skip Apollo restoration of the vocal |
 | `--apollo-weights` | official | Use a local Apollo checkpoint instead |
 | `--no-debird` | off | Skip the birdie remover |
 | `--no-player`, `--no-spectrograms` | off | Skip the A/B player / spectrogram images |
 | `--models` | `~/.cache/rikishi/models` | Where models are downloaded |
+
+The full remix checks the de-reverb remainder for sustained tones that differ from the recent
+dry vocal. It also checks for a sustained stereo phrase in the remainder when the centered
+dry lead drops, and can restore sustained stereo detail while the lead is active. The same
+pass gently reduces diffuse treble in the dry vocal between prominent tones. These checks
+can keep a backing part audible when the de-reverb model puts it
+in the same stem as the room. A quiet, exposed reply can receive up to 3 dB above its original
+level. The room setting still applies to material without strong evidence of a separate part.
+This is a spectral estimate, so parts that share the lead's pitch or live only in the instrumental
+stem may need separate vocal stems. Use `--no-response-balance` to compare against the uniform
+room setting. `--dry-vocal` bypasses response restoration. Check `remix.vocal_response_balance`
+in the report for the duration of detected candidates and the peak estimated lift.
 
 `rikishi master` takes the same `-o`, `--lufs`, `--ceiling`, `--no-debird`, `--no-player` and
 `--no-spectrograms` options.

@@ -91,7 +91,8 @@ def _momentary(x, sr, win=0.4, hop=0.1):
 
 
 def render(paths: list[str], out_dir: str, labels: list[str] | None = None, at: float | None = None,
-           zoom_s: float = 1.5) -> dict:
+           zoom_s: float = 1.5, reference: dict | None = None,
+           reference_label: str = "studio reference (band average)") -> dict:
     """Write comparison PNGs for 1+ audio files to out_dir and return {figure: path, ...}.
 
     Files are loudness-matched to -16 LUFS first and should be time-aligned (rikishi's outputs are).
@@ -162,8 +163,8 @@ def render(paths: list[str], out_dir: str, labels: list[str] | None = None, at: 
     lo_hi = {"40-60": (40, 60), "60-120": (60, 120), "120-250": (120, 250), "250-500": (250, 500), "1-2k": (1e3, 2e3),
              "2-4k": (2e3, 4e3), "4-8k": (4e3, 8e3), "8-12k": (8e3, 12e3), "12-16k": (12e3, 16e3)}
     for k, (a, b) in lo_hi.items():
-        ax.hlines(STUDIO_TARGET[k], a, b, colors="k", linestyles="dashed", lw=1.2,
-                  label="studio reference (band average)" if k == "40-60" else None)
+        ax.hlines((reference or STUDIO_TARGET)[k], a, b, colors="k", linestyles="dashed", lw=1.2,
+                  label=reference_label if k == "40-60" else None)
     ax.set_xlim(25, 20000); ax.set_ylim(-60, 20); ax.grid(True, which="both", alpha=0.3)
     ax.set_xlabel("Hz"); ax.set_ylabel("dB relative to 500-1000 Hz")
     ax.set_title("Tonal balance (long-term spectrum, 1/6 octave)")
